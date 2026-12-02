@@ -11,3 +11,9 @@ COPY --from=build /app/build /usr/share/nginx/html
 
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
+
+
+
+# note always try to create the multi-acrchite container images using the `docker buildx` command. This allows you to build images for multiple architectures (e.g., amd64, arm64) in a single build process. 
+# that will make your docker image more portable and compatible with different platforms. (LIKE LINUX SERVER AND MAC M1/M2 CHIP).
+
