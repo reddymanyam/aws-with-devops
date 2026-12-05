@@ -1,0 +1,6 @@
+1. ip addr ---> shows the complete info about ip address ( like loopback ip, ens3, ens4)
+2. ip link ---> shows the network linking 
+3. ifconfig ---> displays all the active interfaces
+4. hostname -I ----> displays the both public and private ip address
+5. hostname -i ----> displays the private ip address
+6. ipcalc 216.52.203.206/24 -----> it will dispaly the all the calculated network, broadcast, mask and host rang
