@@ -6,14 +6,16 @@ RationalVault - MSSQL Database Activity Monitoring (DAM) collector
 What it does
   1. --setup : creates a SQL Server Audit (file target), a server audit
                specification (logins, DDL, permission/role changes) and, for
-               every monitored database, a database audit specification
-               (DML on chosen schemas, SELECT on sensitive tables).
+               every monitored database, a database audit specification.
+               scope="all" (default) records SELECT (incl. joins), INSERT,
+               UPDATE, DELETE and EXECUTE on EVERY object of the database;
+               scope="selected" limits it to the schemas/tables you list.
   2. --once / --loop : reads NEW records from the audit files with
-               sys.fn_get_audit_file and appends them to ONE rolling XML file
-               that the UI reads.
+               sys.fn_get_audit_file and merges them into the sectioned
+               events XML (DDL / DML / SELECT / ...) that the UI reads.
 
 Every run is for one CONTEXT ID (2, 3, 4, ...), passed as the first argument.
-Input and output live together in /athinio/system/<contextid>/ :
+Input and output live together in /athinio/system/context/<contextid>/ :
     param_cmd_126.xml        input  (read only)
     dam_events_126.xml       output (events for the UI)
     dam_state_126.json       resume point
@@ -39,7 +41,6 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 ROOT_TAG = "DamEvents"
-CLOSE_TAG = "</%s>" % ROOT_TAG
 
 SYSTEM_DIR = "/athinio/system"
 CMD_ID = "126"
@@ -104,18 +105,24 @@ def load_config(path, ctx):
         "log_file": rel(_txt(root, "Output/LogFile", LOG_NAME)),
         "rotate_mb": int(_txt(root, "Output/RotateAtMB", "50")),
         "mode": _txt(root, "Run/Mode", "once").lower(),
+        "include_statement": _txt(root, "Output/IncludeStatement", "dml").lower(),
+        "max_stmt": int(_txt(root, "Output/MaxStatementChars", "2000")),
+        "include_system": _txt(root, "Collect/IncludeSystemObjects", "no").lower() in ("yes", "true", "1"),
+        "all_databases": _txt(root, "Monitored/AllDatabases", "no").lower() in ("yes", "true", "1"),
         "batch": int(_txt(root, "Collect/BatchSize", "5000")),
         "interval": int(_txt(root, "Collect/IntervalSeconds", "30")),
         "lookback_h": int(_txt(root, "Collect/InitialLookbackHours", "24")),
         "databases": [],
     }
     for db in root.findall("Monitored/Database"):
+        dml = [e.text.strip() for e in db.findall("DmlSchemas/Schema") if e.text]
+        sel = [e.text.strip() for e in db.findall("SelectSchemas/Schema") if e.text]
+        sens = [e.text.strip() for e in db.findall("SensitiveTables/Table") if e.text]
+        scope = (db.get("scope") or "").lower()
+        if scope not in ("all", "selected"):
+            scope = "selected" if (dml or sel or sens) else "all"
         cfg["databases"].append(
-            {
-                "name": db.get("name"),
-                "dml_schemas": [e.text.strip() for e in db.findall("DmlSchemas/Schema") if e.text],
-                "sensitive": [e.text.strip() for e in db.findall("SensitiveTables/Table") if e.text],
-            }
+            {"name": db.get("name"), "scope": scope, "dml_schemas": dml, "select_schemas": sel, "sensitive": sens}
         )
     if not cfg["auth"]:
         cfg["auth"] = "sql" if cfg["username"] else "windows"
@@ -127,8 +134,8 @@ def load_config(path, ctx):
         missing.append("Connection/Username")
     if cfg["auth"] == "sql" and not cfg["password"]:
         missing.append("Connection/Password (or DAM_DB_PASSWORD env var)")
-    if not cfg["databases"]:
-        missing.append("Monitored/Database")
+    if not cfg["databases"] and not cfg["all_databases"]:
+        missing.append("Monitored/Database (or Monitored/AllDatabases = yes)")
     if missing:
         sys.exit("Missing required input(s) in %s: %s" % (path, ", ".join(missing)))
     return cfg
@@ -193,6 +200,31 @@ def resolve_audit_path(cfg):
         sys.exit("Could not detect an audit folder; set Audit/FilePath in the param file.")
     cfg["audit_path"] = path.rstrip("\\")
     logging.getLogger("setup").info("Using audit folder on the SQL Server host: %s", cfg["audit_path"])
+
+
+def resolve_databases(cfg):
+    """With <AllDatabases>yes</AllDatabases>, add every online, writable user database."""
+    if not cfg["all_databases"]:
+        return
+    conn = connect(cfg, database="master", autocommit=True)
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT name FROM sys.databases WHERE database_id > 4 AND state_desc = 'ONLINE' "
+            "AND source_database_id IS NULL AND is_read_only = 0 AND HAS_DBACCESS(name) = 1 ORDER BY name"
+        )
+        found = [r[0] for r in cur.fetchall()]
+    finally:
+        conn.close()
+    have = set(d["name"] for d in cfg["databases"])
+    for name in found:
+        if name not in have:
+            cfg["databases"].append(
+                {"name": name, "scope": "all", "dml_schemas": [], "select_schemas": [], "sensitive": []}
+            )
+    cfg["all_databases"] = False
+    logging.getLogger("setup").info("Monitoring %d database(s): %s", len(cfg["databases"]),
+                                    ", ".join(d["name"] for d in cfg["databases"]))
 
 
 def qn(name):
@@ -260,11 +292,17 @@ def database_setup_sql(cfg, db):
     a = cfg["audit_name"]
     spec = a + "_DB_Spec"
     items = []
-    for schema in db["dml_schemas"]:
-        items.append(f"ADD (INSERT, UPDATE, DELETE ON SCHEMA::{qn(schema)} BY [public])")
-    for t in db["sensitive"]:
-        s, n = split_table(t)
-        items.append(f"ADD (SELECT ON OBJECT::{qn(s)}.{qn(n)} BY [public])")
+    if db.get("scope", "selected") == "all":
+        # every object in the database: SELECT (joins included), DML and stored procedures
+        items.append(f"ADD (SELECT, INSERT, UPDATE, DELETE, EXECUTE ON DATABASE::{qn(db['name'])} BY [public])")
+    else:
+        for schema in db["dml_schemas"]:
+            items.append(f"ADD (INSERT, UPDATE, DELETE ON SCHEMA::{qn(schema)} BY [public])")
+        for schema in db.get("select_schemas", []):
+            items.append(f"ADD (SELECT ON SCHEMA::{qn(schema)} BY [public])")
+        for t in db["sensitive"]:
+            s, n = split_table(t)
+            items.append(f"ADD (SELECT ON OBJECT::{qn(s)}.{qn(n)} BY [public])")
     drop = f"""IF EXISTS (SELECT 1 FROM sys.database_audit_specifications WHERE name = {qs(spec)})
 BEGIN
     ALTER DATABASE AUDIT SPECIFICATION {qn(spec)} WITH (STATE = OFF);
@@ -284,6 +322,10 @@ def print_setup_sql(cfg):
         resolve_audit_path(cfg)
     except Exception:
         cfg["audit_path"] = cfg["audit_path"] or r"<SQL Server default Log folder>"
+    try:
+        resolve_databases(cfg)
+    except Exception:
+        pass
     print("-- ===== SERVER LEVEL (run in master) =====")
     for s in server_setup_sql(cfg):
         print(s + "\nGO")
@@ -297,6 +339,7 @@ def print_setup_sql(cfg):
 def run_setup(cfg):
     log = logging.getLogger("setup")
     resolve_audit_path(cfg)
+    resolve_databases(cfg)
     conn = connect(cfg, database="master", autocommit=True)
     cur = conn.cursor()
     for stmt in server_setup_sql(cfg):
@@ -364,6 +407,8 @@ def classify(action_id, action_name):
         return "DML"
     if n == "SELECT" or a == "SL":
         return "SELECT"
+    if n == "EXECUTE" or a == "EX":
+        return "EXECUTE"
     return "OTHER"
 
 
@@ -411,7 +456,11 @@ def event_key(row):
     )
 
 
-def build_event(row):
+JOIN_RE = re.compile(r"\bJOIN\b", re.I)
+DATA_CATEGORIES = ("SELECT", "DML", "EXECUTE")
+
+
+def build_event(row, cfg=None):
     action_id = clean(row.get("action_id")).strip()
     action = clean(row.get("action_name")) or ACTION_FALLBACK.get(action_id, action_id)
     category = classify(action_id, action)
@@ -433,14 +482,22 @@ def build_event(row):
     add("Schema", row.get("schema_name"))
     add("Object", row.get("object_name"))
     add("Principal", row.get("server_principal_name"))
+    stmt = clean(row.get("statement"))
+    if category in DATA_CATEGORIES:
+        add("IsJoin", 1 if JOIN_RE.search(stmt) else 0)
+    mode = (cfg or {}).get("include_statement", "none")
+    if mode == "all" or (mode in ("dml", "select-dml") and category in DATA_CATEGORIES):
+        limit = (cfg or {}).get("max_stmt", 0)
+        add("Statement", stmt[:limit] + "..." if limit and len(stmt) > limit else stmt)
     return ev
 
 
-SECTION_ORDER = ["DDL", "DML", "SELECT", "PERMISSION", "LOGIN", "OTHER"]
+SECTION_ORDER = ["DDL", "DML", "SELECT", "EXECUTE", "PERMISSION", "LOGIN", "OTHER"]
 GROUP_ORDER = {
     "DDL": ["CREATE", "ALTER", "DROP", "TRUNCATE"],
     "DML": ["INSERT", "UPDATE", "DELETE"],
     "SELECT": ["SELECT"],
+    "EXECUTE": ["EXECUTE"],
     "PERMISSION": ["GRANT", "DENY", "REVOKE", "ADD MEMBER", "DROP MEMBER"],
     "LOGIN": ["LOGIN SUCCEEDED", "LOGIN FAILED"],
 }
@@ -608,22 +665,34 @@ def collect_once(cfg):
     finally:
         conn.close()
 
-    new_events, last_time, last_keys = [], since, set(seen)
+    new_events, last_time, last_keys, skipped = [], since, set(seen), 0
     for row in rows:
         key = event_key(row)
         t = row.get("event_time")
         t_str = t.strftime("%Y-%m-%d %H:%M:%S.%f") if isinstance(t, datetime) else str(t)
         if key in seen:
             continue
-        new_events.append(build_event(row))
+        # advance the bookmark for every record, including ones we skip below,
+        # otherwise a batch made only of skipped records would never move on
         if t_str != last_time:
             last_time, last_keys = t_str, set()
         last_keys.add(key)
+        ev = build_event(row, cfg)
+        if (
+            not cfg["include_system"]
+            and ev.findtext("Category") in DATA_CATEGORIES
+            and clean(row.get("schema_name")).lower() in ("sys", "information_schema")
+        ):
+            skipped += 1  # catalog-view lookups (SSMS, drivers) - not user data
+            continue
+        new_events.append(ev)
 
     # Write the XML first, then advance the state: a crash between the two
     # causes a re-read (duplicates are blocked by seen_keys) and never a loss.
     append_events(cfg["xml_file"], new_events, cfg["rotate_mb"])
     save_state(cfg["state_file"], {"last_event_time": last_time, "seen_keys": sorted(last_keys)})
+    if skipped:
+        log.info("Skipped %d system-object event(s) (sys / INFORMATION_SCHEMA)", skipped)
     if new_events:
         log.info("Wrote %d new event(s) to %s", len(new_events), cfg["xml_file"])
     return len(new_events)
@@ -648,7 +717,7 @@ def run_loop(cfg):
 
 def main():
     ap = argparse.ArgumentParser(description="RationalVault MSSQL DAM collector")
-    ap.add_argument("context_id", help="context id (2, 3, 4, ...); files live in %s/<context_id>/" % SYSTEM_DIR)
+    ap.add_argument("context_id", help="context id (2, 3, 4, ...); files live in %s/context/<context_id>/" % SYSTEM_DIR)
     ap.add_argument("--system-dir", default=SYSTEM_DIR, help=argparse.SUPPRESS)
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--setup", action="store_true", help="create/refresh audit objects on SQL Server")
@@ -660,7 +729,7 @@ def main():
     ctx = args.context_id
     if not CONTEXT_RE.match(ctx):
         sys.exit("Invalid context id %r (letters, digits and '-' only)" % ctx)
-    param = os.path.join(args.system_dir, ctx, PARAM_NAME)
+    param = os.path.join(args.system_dir, "context", ctx, PARAM_NAME)
     if not os.path.isfile(param):
         sys.exit("Param file not found: %s" % param)
 
