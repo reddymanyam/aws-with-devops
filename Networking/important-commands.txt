@@ -7,3 +7,9 @@
 7. ip route ----> shows the configuraton route
 8. ip route get 8.8.8.8 -----> shows the route b/w source and destination
 9. netstat -rn -----> display the routing table 
+10.ip neigh -----> it will display all the neighbor table (like - IP address - MAC address - Network interface - Neighbor state  =====> A neighbor entry may contain states such as `REACHABLE`, `STALE`,
+                   `DELAY`, `PROBE`, `FAILED`, or `INCOMPLETE`.)
+11.ip neigh show -----> it will display all the neighbor tables 
+12.arp -a -----> display arp table
+13.arp -n -----> displays numeric arp
+14.
