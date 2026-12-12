@@ -12,4 +12,14 @@
 11.ip neigh show -----> it will display all the neighbor tables 
 12.arp -a -----> display arp table
 13.arp -n -----> displays numeric arp
-14.
+14.nslookup 8.8.8.8 Reverse lookup
+
+dig google.com Detailed DNS query
+
+dig +short google.com Print concise answer
+
+dig google.com A Query IPv4 record
+
+dig google.com AAAA Query IPv6 record
+
+dig google.com MX Query mail-exchange records
