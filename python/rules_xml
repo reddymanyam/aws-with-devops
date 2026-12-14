@@ -1,0 +1,336 @@
+<Rules>
+<!-- ================= WINDOWS : Security log ================= -->
+  <Rule_1><key>win_failed_logons</key><product>windows</product><severity>high</severity><logs>win_Security*</logs>
+    <regex>\|4625\|</regex><threshold>1</threshold>
+    <extract>Source Network Address:\s+([0-9a-fA-F:.]+)</extract>
+    <what>{n} failed sign-in attempt(s) on the Windows server (most from {top}).</what>
+    <risk>This may be someone trying to guess passwords. If one guess works, the intruder gets into your data.</risk>
+    <todo>Check whether {top} is yours or a user who mistyped. If not, block it at the firewall and check account passwords.</todo></Rule_1>
+  <Rule_2><key>win_account_created</key><product>windows</product><severity>medium</severity><logs>win_Security*</logs>
+    <regex>\|4720\|</regex><threshold>1</threshold>
+    <what>{n} new user account(s) were created on the Windows server.</what>
+    <risk>Attackers often create their own account to keep access.</risk>
+    <todo>Confirm a colleague created them on purpose. If not, disable them and investigate.</todo></Rule_2>
+  <Rule_3><key>win_account_changed</key><product>windows</product><severity>medium</severity><logs>win_Security*</logs>
+    <regex>\|(4722|4724|4726)\|</regex><threshold>1</threshold>
+    <what>{n} user account(s) were enabled, deleted or had their password reset on the Windows server.</what>
+    <risk>Attackers take over or remove accounts to gain access or hide their tracks.</risk>
+    <todo>Confirm the change was made by an administrator on purpose.</todo></Rule_3>
+  <Rule_4><key>win_admin_group_change</key><product>windows</product><severity>high</severity><logs>win_Security*</logs>
+    <regex>\|(4728|4732|4756)\|</regex><threshold>1</threshold>
+    <what>{n} change(s) were made to who belongs to a privileged group on the Windows server.</what>
+    <risk>Someone may have given an account more power than intended.</risk>
+    <todo>Check who made the change and that it was approved. Remove the access if not.</todo></Rule_4>
+  <Rule_5><key>win_security_log_cleared</key><product>windows</product><severity>critical</severity><logs>win_Security*</logs>
+    <regex>\|1102\|</regex><threshold>1</threshold>
+    <what>The Windows server's security activity log was erased.</what>
+    <risk>Erasing the log is a typical way to hide an attack. Evidence may be lost.</risk>
+    <todo>Treat this as a possible break-in. Find out who erased it and review the server immediately.</todo></Rule_5>
+  <Rule_6><key>win_system_log_cleared</key><product>windows</product><severity>critical</severity><logs>win_System*</logs>
+    <regex>\|104\|</regex><threshold>1</threshold>
+    <what>The Windows server's system log was erased.</what>
+    <risk>Erasing the log is a typical way to hide an attack. Evidence may be lost.</risk>
+    <todo>Treat this as a possible break-in. Find out who erased it and review the server immediately.</todo></Rule_6>
+  <Rule_7><key>win_eventlog_stopped</key><product>windows</product><severity>high</severity><logs>win_Security*</logs>
+    <regex>\|1100\|</regex><threshold>1</threshold>
+    <what>The Windows event logging service was shut down.</what>
+    <risk>While logging is stopped, activity on the server is not recorded.</risk>
+    <todo>Check why it stopped. If it was not planned, investigate the server.</todo></Rule_7>
+  <Rule_8><key>win_audit_policy_changed</key><product>windows</product><severity>high</severity><logs>win_Security*</logs>
+    <regex>\|4719\|</regex><threshold>1</threshold>
+    <what>The settings that decide what the Windows server records were changed.</what>
+    <risk>Reducing what is recorded can hide later attacks.</risk>
+    <todo>Confirm the change was approved. Restore the previous audit settings if not.</todo></Rule_8>
+  <Rule_9><key>win_account_lockout</key><product>windows</product><severity>medium</severity><logs>win_Security*</logs>
+    <regex>\|4740\|</regex><threshold>1</threshold>
+    <what>{n} user account(s) were locked after too many wrong passwords.</what>
+    <risk>Either a user is struggling, or someone is attacking the account.</risk>
+    <todo>Contact the account owner. If they did not cause it, treat it as an attack.</todo></Rule_9>
+  <Rule_10><key>win_scheduled_task</key><product>windows</product><severity>medium</severity><logs>win_Security*</logs>
+    <regex>\|(4698|4702)\|</regex><threshold>1</threshold>
+    <what>{n} scheduled task(s) were created or changed on the Windows server.</what>
+    <risk>Attackers use scheduled tasks to run their programs again and again.</risk>
+    <todo>Confirm the task is expected. If not, remove it and investigate.</todo></Rule_10>
+  <Rule_11><key>win_service_installed</key><product>windows</product><severity>high</severity><logs>win_System* win_Security*</logs>
+    <regex>\|(7045|4697)\|</regex><threshold>1</threshold>
+    <what>{n} new service(s) were installed on the Windows server.</what>
+    <risk>Malicious software is often installed as a service so it starts by itself.</risk>
+    <todo>Check the service belongs to approved software. If not, stop it and investigate.</todo></Rule_11>
+  <Rule_12><key>win_rdp_logon</key><product>windows</product><severity>medium</severity><logs>win_Security*</logs>
+    <regex>\|4624\|.*Logon Type:\s+10\b</regex><threshold>1</threshold>
+    <extract>Source Network Address:\s+([0-9a-fA-F:.]+)</extract>
+    <what>{n} remote desktop sign-in(s) to the Windows server (most from {top}).</what>
+    <risk>Remote desktop is a common way for attackers to get in once they have a password.</risk>
+    <todo>Check that {top} belongs to you or a known user. Restrict remote desktop access if not.</todo></Rule_12>
+  <Rule_13><key>win_firewall_changed</key><product>windows</product><severity>medium</severity><logs>win_Security*</logs>
+    <regex>\|(4946|4947|4948|4950)\|</regex><threshold>1</threshold>
+    <what>{n} change(s) were made to the Windows firewall rules.</what>
+    <risk>Attackers open firewall ports to reach the server or to send data out.</risk>
+    <todo>Confirm the firewall change was approved. Undo it if not.</todo></Rule_13>
+<!-- ================= WINDOWS : System / Application ================= -->
+  <Rule_14><key>win_unexpected_shutdown</key><product>windows</product><severity>high</severity><logs>win_System*</logs>
+    <regex>\|(6008|41)\|</regex><threshold>1</threshold>
+    <what>The Windows server shut down unexpectedly.</what>
+    <risk>Power loss, a crash or an attack can cause this. Services were interrupted.</risk>
+    <todo>Check why it restarted and that services are running normally.</todo></Rule_14>
+  <Rule_15><key>win_service_failures</key><product>windows</product><severity>medium</severity><logs>win_System*</logs>
+    <regex>\|(7000|7023|7024|7031|7034)\|</regex><threshold>3</threshold>
+    <what>Windows services stopped or failed to start {n} times.</what>
+    <risk>Applications that depend on these services may not be working.</risk>
+    <todo>Find which service is failing and check that the related application works.</todo></Rule_15>
+  <Rule_16><key>win_disk_errors</key><product>windows</product><severity>high</severity><logs>win_System*</logs>
+    <regex>^[0-9]+\|[^|]*\|(7|11|51|55|153)\|[^|]*\|(disk|Ntfs|stornvme|storahci|volmgr)\|</regex><threshold>1</threshold>
+    <what>The Windows server reported {n} disk or file system error(s).</what>
+    <risk>The disk may be failing, which can cause data loss.</risk>
+    <todo>Check that backups are current and have the disk checked or replaced.</todo></Rule_16>
+  <Rule_17><key>win_app_crashes</key><product>windows</product><severity>medium</severity><logs>win_Application*</logs>
+    <regex>\|1000\|</regex><threshold>5</threshold>
+    <what>An application crashed {n} times on the Windows server.</what>
+    <risk>Repeated crashes mean users or services are being interrupted.</risk>
+    <todo>Find which application is crashing and have it fixed or updated.</todo></Rule_17>
+  <Rule_18><key>win_software_change</key><product>windows</product><severity>low</severity><logs>win_Application*</logs>
+    <regex>\|(11707|11724)\|</regex><threshold>1</threshold>
+    <what>{n} program(s) were installed or removed on the Windows server.</what>
+    <risk>Unapproved software can contain malware or open security holes.</risk>
+    <todo>Confirm the software change was planned.</todo></Rule_18>
+<!-- ================= WINDOWS : Defender ================= -->
+  <Rule_19><key>win_defender_threat</key><product>windows</product><severity>critical</severity><logs>win_Microsoft-Windows-Windows_Defender*</logs>
+    <regex>\|(1116|1117)\|</regex><threshold>1</threshold>
+    <what>The anti-virus found or acted on a threat ({n} event(s)).</what>
+    <risk>Malicious software may be, or may have been, on the server.</risk>
+    <todo>Check the anti-virus report, confirm the threat was removed and scan the server fully.</todo></Rule_19>
+  <Rule_20><key>win_defender_cleanup_failed</key><product>windows</product><severity>critical</severity><logs>win_Microsoft-Windows-Windows_Defender*</logs>
+    <regex>\|(1118|1119)\|</regex><threshold>1</threshold>
+    <what>The anti-virus could not remove a threat ({n} event(s)).</what>
+    <risk>The malicious software is probably still on the server.</risk>
+    <todo>Remove the threat manually, run a full scan and consider isolating the server.</todo></Rule_20>
+  <Rule_21><key>win_defender_disabled</key><product>windows</product><severity>high</severity><logs>win_Microsoft-Windows-Windows_Defender*</logs>
+    <regex>\|(5001|5010|5012)\|</regex><threshold>1</threshold>
+    <what>The anti-virus protection or scanning was switched off.</what>
+    <risk>The server is unprotected, and attackers often switch protection off first.</risk>
+    <todo>Turn protection back on and find out who disabled it.</todo></Rule_21>
+  <Rule_22><key>win_defender_settings</key><product>windows</product><severity>medium</severity><logs>win_Microsoft-Windows-Windows_Defender*</logs>
+    <regex>\|5007\|</regex><threshold>3</threshold>
+    <what>The anti-virus settings were changed {n} times.</what>
+    <risk>Attackers add exclusions so their files are not scanned.</risk>
+    <todo>Review the anti-virus exclusions and settings and confirm they are approved.</todo></Rule_22>
+<!-- ================= WINDOWS : PowerShell / TaskScheduler / Sysmon ================= -->
+  <Rule_23><key>win_powershell_suspicious</key><product>windows</product><severity>high</severity><logs>win_Microsoft-Windows-PowerShell*</logs>
+    <regex>\|4104\|.*(-enc(odedcommand)?\s|FromBase64String|DownloadString|DownloadFile|\biex\b|Invoke-Expression|Invoke-WebRequest|Net\.WebClient|ExecutionPolicy\s+Bypass|mimikatz)</regex><threshold>1</threshold>
+    <what>{n} suspicious PowerShell command(s) were run on the Windows server.</what>
+    <risk>Attackers use PowerShell to download and run malicious programs without leaving files.</risk>
+    <todo>Check who ran the commands and why. If unknown, isolate the server and investigate.</todo></Rule_23>
+  <Rule_24><key>win_taskscheduler_change</key><product>windows</product><severity>medium</severity><logs>win_Microsoft-Windows-TaskScheduler*</logs>
+    <regex>\|(106|140|141)\|</regex><threshold>1</threshold>
+    <what>{n} scheduled task(s) were registered, updated or deleted on the Windows server.</what>
+    <risk>Attackers use scheduled tasks to keep access and run their programs.</risk>
+    <todo>Confirm the task changes were expected.</todo></Rule_24>
+  <Rule_25><key>win_sysmon_lsass_access</key><product>windows</product><severity>critical</severity><logs>win_Microsoft-Windows-Sysmon*</logs>
+    <regex>^[0-9]+\|[^|]*\|10\|.*TargetImage:\s*\S*lsass\.exe.*GrantedAccess:\s*0x(1010|1410|1438|143a|1fffff)</regex><threshold>1</threshold>
+    <what>A program tried to read the Windows password memory ({n} event(s)).</what>
+    <risk>This is how attackers steal passwords from a server they already entered.</risk>
+    <todo>Treat as a possible break-in. Identify the program, isolate the server and reset passwords.</todo></Rule_25>
+  <Rule_26><key>win_sysmon_suspicious_tool</key><product>windows</product><severity>high</severity><logs>win_Microsoft-Windows-Sysmon*</logs>
+    <regex>^[0-9]+\|[^|]*\|1\|.*(certutil.*(-urlcache|-decode)|bitsadmin.*/transfer|mshta\.exe|regsvr32.*/i:http|powershell.*\s-enc)</regex><threshold>1</threshold>
+    <what>{n} Windows tool(s) were used in a way attackers commonly use to download or hide malware.</what>
+    <risk>Attackers misuse built-in tools so their activity looks normal.</risk>
+    <todo>Find out who ran the command and why. Investigate the server if it was not planned.</todo></Rule_26>
+  <Rule_27><key>win_sysmon_remote_thread</key><product>windows</product><severity>medium</severity><logs>win_Microsoft-Windows-Sysmon*</logs>
+    <regex>^[0-9]+\|[^|]*\|8\|</regex><threshold>1</threshold>
+    <what>A program injected code into another running program ({n} event(s)).</what>
+    <risk>Malware hides inside other programs this way.</risk>
+    <todo>Identify the programs involved and confirm they are legitimate.</todo></Rule_27>
+  <Rule_28><key>win_sysmon_run_key</key><product>windows</product><severity>medium</severity><logs>win_Microsoft-Windows-Sysmon*</logs>
+    <regex>^[0-9]+\|[^|]*\|13\|.*CurrentVersion\\Run</regex><threshold>1</threshold>
+    <what>{n} program(s) were set to start automatically with Windows.</what>
+    <risk>Attackers add themselves here so malware survives a restart.</risk>
+    <todo>Confirm the new startup entries belong to approved software.</todo></Rule_28>
+<!-- ================= SQL SERVER ================= -->
+  <Rule_29><key>sql_failed_logins</key><product>sql</product><severity>high</severity><logs>sql_errorlog*</logs>
+    <regex>Login failed for user</regex><threshold>3</threshold>
+    <extract>Login failed for user '([^']+)'</extract>
+    <what>{n} failed sign-in(s) to the database (most for the account {top}).</what>
+    <risk>Someone may be trying to guess database passwords. A success would expose business data.</risk>
+    <todo>Check where the attempts come from and that the account has a strong password. Block unknown sources.</todo></Rule_29>
+  <Rule_30><key>sql_severe_error</key><product>sql</product><severity>high</severity><logs>sql_errorlog*</logs>
+    <regex>Severity: (1[7-9]|2[0-5])</regex><threshold>1</threshold>
+    <what>The database reported {n} serious error(s).</what>
+    <risk>Serious database errors can mean data damage or an outage.</risk>
+    <todo>Ask the database administrator to review the SQL Server error log and fix the cause.</todo></Rule_30>
+  <Rule_31><key>sql_restart</key><product>sql</product><severity>medium</severity><logs>sql_errorlog*</logs>
+    <regex>SQL Server is starting</regex><threshold>1</threshold>
+    <what>The database service restarted.</what>
+    <risk>Applications were disconnected while it restarted.</risk>
+    <todo>Check why it restarted and that applications reconnected.</todo></Rule_31>
+  <Rule_32><key>sql_shutdown</key><product>sql</product><severity>medium</severity><logs>sql_errorlog*</logs>
+    <regex>SQL Server is terminating</regex><threshold>1</threshold>
+    <what>The database service was shut down.</what>
+    <risk>Applications cannot use the database while it is stopped.</risk>
+    <todo>Confirm the shutdown was planned and the database is running again.</todo></Rule_32>
+  <Rule_33><key>sql_corruption</key><product>sql</product><severity>critical</severity><logs>sql_errorlog*</logs>
+    <regex>Error: (823|824|825)\b|CHECKDB found [1-9][0-9]* (allocation|consistency) errors</regex><threshold>1</threshold>
+    <what>The database reported possible disk or data corruption ({n} event(s)).</what>
+    <risk>Data may be damaged or lost.</risk>
+    <todo>Contact the database administrator now, check disks and verify that backups are good.</todo></Rule_33>
+  <Rule_34><key>sql_backup_failed</key><product>sql</product><severity>high</severity><logs>sql_errorlog*</logs>
+    <regex>BACKUP failed|Error: 3041\b</regex><threshold>1</threshold>
+    <what>A database backup failed ({n} event(s)).</what>
+    <risk>If backups are not working you cannot recover after a failure or ransomware.</risk>
+    <todo>Check the backup job, free disk space and run a new backup.</todo></Rule_34>
+  <Rule_35><key>sql_xp_cmdshell</key><product>sql</product><severity>high</severity><logs>sql_errorlog*</logs>
+    <regex>Configuration option 'xp_cmdshell' changed</regex><threshold>1</threshold>
+    <what>The database setting that allows running operating system commands was changed.</what>
+    <risk>Attackers enable this to take control of the server through the database.</risk>
+    <todo>Confirm the change was approved. Disable it if not needed.</todo></Rule_35>
+  <Rule_36><key>sql_space_full</key><product>sql</product><severity>high</severity><logs>sql_errorlog*</logs>
+    <regex>Error: (9002|1105)\b</regex><threshold>1</threshold>
+    <what>The database ran out of log or data space ({n} event(s)).</what>
+    <risk>The database may stop accepting changes and applications will fail.</risk>
+    <todo>Free disk space or extend the database files and check the backup schedule.</todo></Rule_36>
+<!-- ================= LINUX : log files ================= -->
+  <Rule_37><key>linux_ssh_failed</key><product>linux</product><severity>high</severity><logs>var_log_secure* var_log_auth*</logs>
+    <regex>Failed password|Invalid user</regex><threshold>5</threshold>
+    <extract>from\s+([0-9a-fA-F:.]+)\s+port</extract>
+    <what>{n} failed SSH sign-in attempt(s) on the Linux server (most from {top}).</what>
+    <risk>Someone may be trying to guess passwords. If one guess works, the intruder gets into your server.</risk>
+    <todo>Check whether {top} is yours. If not, block it and review account passwords.</todo></Rule_37>
+  <Rule_38><key>linux_root_login</key><product>linux</product><severity>high</severity><logs>var_log_secure* var_log_auth*</logs>
+    <regex>Accepted (password|publickey|keyboard-interactive[^ ]*) for root</regex><threshold>1</threshold>
+    <extract>from\s+([0-9a-fA-F:.]+)\s+port</extract>
+    <what>The root account signed in remotely (from {top}).</what>
+    <risk>Direct root access is very powerful and a common attack target.</risk>
+    <todo>Confirm this was you. Disable direct root SSH login if it is not needed.</todo></Rule_38>
+  <Rule_39><key>linux_privilege_failures</key><product>linux</product><severity>medium</severity><logs>var_log_secure* var_log_auth*</logs>
+    <regex>sudo:.*(authentication failure|NOT in sudoers|incorrect password attempts)|FAILED SU|su\[[0-9]+\]:.*authentication failure</regex><threshold>3</threshold>
+    <what>{n} failed attempt(s) to gain administrator rights on the Linux server.</what>
+    <risk>A user or attacker may be trying to get more power than they were given.</risk>
+    <todo>Check which user is trying and whether they should have administrator access.</todo></Rule_39>
+  <Rule_40><key>linux_user_change</key><product>linux</product><severity>medium</severity><logs>var_log_secure* var_log_auth*</logs>
+    <regex>(useradd|usermod|userdel|groupadd|groupdel|groupmod)\[</regex><threshold>1</threshold>
+    <what>{n} user or group change(s) were made on the Linux server.</what>
+    <risk>Attackers create accounts to keep access.</risk>
+    <todo>Confirm a colleague made the change on purpose. If not, disable the account and investigate.</todo></Rule_40>
+  <Rule_41><key>linux_cron_change</key><product>linux</product><severity>medium</severity><logs>var_log_cron*</logs>
+    <regex>\) (REPLACE|BEGIN EDIT|DELETE) \(</regex><threshold>1</threshold>
+    <what>{n} scheduled job change(s) were made on the Linux server.</what>
+    <risk>Attackers use scheduled jobs to run their programs again and again.</risk>
+    <todo>Confirm the change was expected. If not, remove the job and investigate.</todo></Rule_41>
+  <Rule_42><key>linux_oom_kill</key><product>linux</product><severity>high</severity><logs>var_log_messages* linux_journal_warn*</logs>
+    <regex>Out of memory: Kill|oom-kill|invoked oom-killer</regex><threshold>1</threshold>
+    <what>The Linux server ran out of memory and stopped programs to recover ({n} event(s)).</what>
+    <risk>Applications or databases may have been stopped suddenly.</risk>
+    <todo>Check which programs were stopped and whether the server needs more memory.</todo></Rule_42>
+  <Rule_43><key>linux_kernel_fault</key><product>linux</product><severity>critical</severity><logs>var_log_messages* linux_journal_warn*</logs>
+    <regex>Kernel panic|Call Trace|BUG: |segfault at</regex><threshold>1</threshold>
+    <what>The Linux server reported a serious system or program fault ({n} event(s)).</what>
+    <risk>The server may be unstable and could crash or stop services.</risk>
+    <todo>Check the system log and the affected program, and plan a fix or update.</todo></Rule_43>
+  <Rule_44><key>linux_disk_fs_errors</key><product>linux</product><severity>high</severity><logs>var_log_messages* linux_journal_warn*</logs>
+    <regex>I/O error|EXT4-fs error|XFS \(.*(error|Corruption)|blocked for more than 120 seconds</regex><threshold>1</threshold>
+    <what>The Linux server reported disk or file system problems ({n} event(s)).</what>
+    <risk>The disk may be failing, which can cause data loss or slowdowns.</risk>
+    <todo>Check that backups are current and have the disk checked or replaced.</todo></Rule_44>
+  <Rule_45><key>linux_service_failed</key><product>linux</product><severity>medium</severity><logs>linux_journal_warn*</logs>
+    <regex>Failed with result|entered failed state</regex><threshold>1</threshold>
+    <extract>([A-Za-z0-9@_.-]+)\.service: Failed with result</extract>
+    <what>{n} service failure(s) on the Linux server (most: {top}).</what>
+    <risk>Applications that depend on the service may not be working.</risk>
+    <todo>Check the service {top}, restart it and find out why it failed.</todo></Rule_45>
+<!-- ================= LINUX : auditd ================= -->
+  <Rule_46><key>linux_audit_login_failed</key><product>linux</product><severity>high</severity><logs>var_log_audit_audit*</logs>
+    <regex>type=(USER_LOGIN|USER_AUTH) .*res=failed</regex><threshold>5</threshold>
+    <extract>addr=([0-9a-fA-F:.]+)</extract>
+    <what>{n} failed sign-in(s) recorded by the Linux audit system (most from {top}).</what>
+    <risk>Someone may be trying to guess passwords.</risk>
+    <todo>Check whether {top} is yours. If not, block it and review account passwords.</todo></Rule_46>
+  <Rule_47><key>linux_audit_user_change</key><product>linux</product><severity>medium</severity><logs>var_log_audit_audit*</logs>
+    <regex>type=(ADD_USER|DEL_USER|ADD_GROUP|DEL_GROUP)</regex><threshold>1</threshold>
+    <what>{n} user or group change(s) were recorded by the Linux audit system.</what>
+    <risk>Attackers create accounts to keep access.</risk>
+    <todo>Confirm the change was made on purpose.</todo></Rule_47>
+  <Rule_48><key>linux_audit_anomaly</key><product>linux</product><severity>high</severity><logs>var_log_audit_audit*</logs>
+    <regex>type=ANOM_</regex><threshold>1</threshold>
+    <what>The Linux audit system flagged {n} abnormal event(s) (for example crashes, promiscuous network mode or abnormal logins).</what>
+    <risk>These events are often signs of an attack or a misbehaving program.</risk>
+    <todo>Ask the system administrator to review the audit log around this time.</todo></Rule_48>
+  <Rule_49><key>linux_audit_config_change</key><product>linux</product><severity>high</severity><logs>var_log_audit_audit*</logs>
+    <regex>type=CONFIG_CHANGE .*(audit_enabled=0|op=remove_rule)</regex><threshold>1</threshold>
+    <what>The Linux audit rules were removed or auditing was switched off.</what>
+    <risk>Attackers turn auditing off so their actions are not recorded.</risk>
+    <todo>Confirm the change was approved. Restore the audit rules if not.</todo></Rule_49>
+  <Rule_50><key>linux_selinux_denials</key><product>linux</product><severity>medium</severity><logs>var_log_audit_audit*</logs>
+    <regex>type=AVC .*denied</regex><threshold>10</threshold>
+    <what>The Linux security policy blocked {n} actions by programs.</what>
+    <risk>A program may be behaving abnormally or trying to do something it should not.</risk>
+    <todo>Ask the system administrator to review the blocked actions.</todo></Rule_50>
+<!-- ================= LINUX : command sources (last / lastb / journal) ================= -->
+  <Rule_51><key>linux_lastb_failed</key><product>linux</product><severity>high</severity><logs>linux_lastb*</logs>
+    <regex>\S</regex><threshold>5</threshold>
+    <extract>notty\s+([0-9a-fA-F:.]+)</extract>
+    <what>{n} failed login attempt(s) on the Linux server (most from {top}).</what>
+    <risk>Someone may be trying to guess passwords.</risk>
+    <todo>Check whether {top} is yours. If not, block it and review account passwords.</todo></Rule_51>
+  <Rule_52><key>linux_reboot</key><product>linux</product><severity>medium</severity><logs>linux_last_x*</logs>
+    <regex>^(reboot|shutdown)\s</regex><threshold>1</threshold>
+    <what>The Linux server was restarted or shut down.</what>
+    <risk>Services were interrupted. An unplanned restart can mean a crash or an attack.</risk>
+    <todo>Confirm the restart was planned and that services are running normally.</todo></Rule_52>
+  <Rule_53><key>linux_tomcat_errors</key><product>linux</product><severity>high</severity><logs>*catalina*</logs>
+    <regex>OutOfMemoryError|SEVERE</regex><threshold>3</threshold>
+    <what>The web application server reported {n} serious error(s).</what>
+    <risk>The application may be slow, failing or about to stop.</risk>
+    <todo>Check the application server log and its memory settings.</todo></Rule_53>
+<!-- ================= ORACLE ================= -->
+  <Rule_54><key>oracle_internal_error</key><product>oracle</product><severity>critical</severity><logs>*alert_*</logs>
+    <regex>ORA-0*(600|7445)\b</regex><threshold>1</threshold>
+    <what>The Oracle database reported {n} internal error(s).</what>
+    <risk>These errors can mean a database crash or data damage.</risk>
+    <todo>Ask the database administrator to review the Oracle alert log and raise a support case.</todo></Rule_54>
+  <Rule_55><key>oracle_corruption</key><product>oracle</product><severity>critical</severity><logs>*alert_*</logs>
+    <regex>ORA-0*(1578|227)\b|block corruption</regex><threshold>1</threshold>
+    <what>The Oracle database reported possible data corruption ({n} event(s)).</what>
+    <risk>Data may be damaged or lost.</risk>
+    <todo>Contact the database administrator now and verify that backups are good.</todo></Rule_55>
+  <Rule_56><key>oracle_space_problem</key><product>oracle</product><severity>high</severity><logs>*alert_*</logs>
+    <regex>ORA-0*(1652|1653|1654|1688)\b</regex><threshold>1</threshold>
+    <what>The Oracle database ran out of storage space ({n} event(s)).</what>
+    <risk>Applications may fail when they try to save data.</risk>
+    <todo>Add storage or free space in the affected tablespace.</todo></Rule_56>
+  <Rule_57><key>oracle_archiver_stuck</key><product>oracle</product><severity>high</severity><logs>*alert_*</logs>
+    <regex>ORA-0*(257|16038)\b|Checkpoint not complete</regex><threshold>1</threshold>
+    <what>The Oracle database cannot save its change logs properly ({n} event(s)).</what>
+    <risk>The database can freeze until space is freed.</risk>
+    <todo>Free space in the archive location and check the backup of archive logs.</todo></Rule_57>
+  <Rule_58><key>oracle_instance_restart</key><product>oracle</product><severity>medium</severity><logs>*alert_*</logs>
+    <regex>Starting ORACLE instance|Shutting down instance|Instance shutdown complete</regex><threshold>1</threshold>
+    <what>The Oracle database was started or shut down.</what>
+    <risk>Applications were disconnected while it restarted.</risk>
+    <todo>Confirm the restart was planned and applications reconnected.</todo></Rule_58>
+  <Rule_59><key>oracle_resource_limits</key><product>oracle</product><severity>medium</severity><logs>*alert_*</logs>
+    <regex>ORA-0*(4031|18|20)\b</regex><threshold>1</threshold>
+    <what>The Oracle database ran short of memory or connections ({n} event(s)).</what>
+    <risk>Users may be unable to connect and the database may slow down.</risk>
+    <todo>Ask the database administrator to review memory and connection limits.</todo></Rule_59>
+  <Rule_60><key>oracle_listener_errors</key><product>oracle</product><severity>medium</severity><logs>*listener*</logs>
+    <regex>TNS-(12[0-9]{3}|00[0-9]{3})</regex><threshold>10</threshold>
+    <what>The Oracle connection service reported {n} connection error(s).</what>
+    <risk>Applications may be unable to connect, or someone may be probing the database.</risk>
+    <todo>Check the listener log for the source of the failed connections.</todo></Rule_60>
+  <Rule_61><key>oracle_listener_stop</key><product>oracle</product><severity>high</severity><logs>*listener*</logs>
+    <regex>\(COMMAND=stop\)</regex><threshold>1</threshold>
+    <what>The Oracle connection service was told to stop.</what>
+    <risk>Applications cannot connect to the database while it is stopped.</risk>
+    <todo>Confirm this was planned and that the listener is running again.</todo></Rule_61>
+  <Rule_62><key>oracle_failed_logons</key><product>oracle</product><severity>high</severity><logs>oracle_audit*</logs>
+    <regex>\|(LOGON|100)\|(1017|28000)\|</regex><threshold>3</threshold>
+    <extract>^[0-9-]+ [0-9:]+\|([^|]*)\|</extract>
+    <what>{n} failed sign-in(s) to the Oracle database (most for the account {top}).</what>
+    <risk>Someone may be trying to guess database passwords. A success would expose business data.</risk>
+    <todo>Check where the attempts come from and that the account has a strong password.</todo></Rule_62>
+  <Rule_63><key>oracle_user_change</key><product>oracle</product><severity>medium</severity><logs>oracle_audit*</logs>
+    <regex>\|(CREATE USER|ALTER USER|DROP USER|51|43|53)\|</regex><threshold>1</threshold>
+    <what>{n} database user(s) were created, changed or removed in Oracle.</what>
+    <risk>Attackers create or change database accounts to keep access to your data.</risk>
+    <todo>Confirm the database administrator made the change on purpose.</todo></Rule_63>
+</Rules>
+
