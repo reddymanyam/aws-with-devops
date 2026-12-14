@@ -343,17 +343,6 @@ def write_to_xml2(output_xml, log_line, log_filepath):
     except Exception as e:
         print("ERROR : write_to_xml2 failed - {}".format(e))
 
-#OLD FUNCTIONS WHICH APPENDS ERROR LOGAS ALSO TO ErrLogFile.xml 
-#def analyse_log_files(log_files_list, err_keywords_list, output_xml_path):
-#    for log_file_path in log_files_list:
-#        log_message("INFO : Analysing {}".format(log_file_path))
-#        #if os.path.isfile(log_file_path) and log_file_path.endswith(".log"):
-#        result = scan_log_file(err_keywords_list, log_file_path)
-#        if result:
-#           file = os.path.basename(log_file_path)
-#           write_to_xml2(output_xml_path, result, file)
-#        #else:
-#        #    log_message("SKIPPED : Not a .log file - {}".format(log_file_path))
 
 def analyse_log_files(log_files_list, err_keywords_list, output_xml_path, error_log_xml_path):
     for log_file_path in log_files_list:
@@ -399,32 +388,6 @@ def get_threat_keys(threat_xml_path):
     except Exception as e:
         log_message("ERROR : get_threat_keys - {}".format(str(e)))
         return []
-
-# def update_iav(outputxml, threat_key, grouped_vectors):
-#     try:
-#         risks = ET.Element("risks")
-#         for group_name, vector_set in grouped_vectors.items():
-#             threat = ET.SubElement(risks, "threat")
-#             ET.SubElement(threat, "name").text = group_name
-#             status_elem = ET.SubElement(threat, "status")
-#             vector_values = {}
-#             if threat_key in vector_set:
-#                 for v in vector_set:
-#                     vector_values[v] = "0.5"
-#             else:
-#                 for v in vector_set:
-#                     vector_values[v] = "0"
-#             total_score = sum(float(v) for v in vector_values.values())
-#             status_elem.text = str(round(total_score, 2)) if total_score > 0 else "0.01"
-#             for k, v in vector_values.items():
-#                 split = ET.SubElement(threat, "split")
-#                 ET.SubElement(split, "name").text = k
-#                 ET.SubElement(split, "value").text = v
-#         tree = ET.ElementTree(risks)
-#         tree.write(outputxml, encoding="utf-8", xml_declaration=True)
-#     except Exception as e:
-#         log_message("ERROR : {}".format(str(e)))
-#         sys.exit(7)
 
 
 def update_iav(outputxml, threat_key, grouped_vectors):
